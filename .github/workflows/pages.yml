@@ -41,6 +41,19 @@ jobs:
           python -m pip install -r .ekim-pages/requirements.txt
           python .ekim-pages/scripts/build_site.py --out build/pages
 
+      - name: Add the project’s Google Analytics tag to published pages
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          folder = Path("build/pages")
+          tag = """<script async src="https://www.googletagmanager.com/gtag/js?id=G-GMB8V2TZX0"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-GMB8V2TZX0');</script>"""
+          pages = sorted(folder.rglob("*.html"))
+          assert pages, "No HTML pages to publish"
+          for page in pages:
+              html = page.read_text(encoding="utf-8")
+              assert "</head>" in html, page
+              page.write_text(html.replace("</head>", tag + "</head>", 1), encoding="utf-8")
+          PYTHON
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/pages
