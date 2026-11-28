@@ -1,0 +1,13 @@
+{
+  "backends": {
+    "orca": {
+      "executable": "OrcaSlicer"
+    },
+    "snapmaker": {
+      "executable": "Snapmaker_Orca"
+    },
+    "anycubic": {
+      "executable": "AnycubicSlicerNext"
+    }
+  }
+}

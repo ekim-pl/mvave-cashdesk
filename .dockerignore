@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!LICENSE
+!container/
+!container/**
+!src/
+!src/*.py
+!index.html
+!designs/
+!designs/*.scad
+!assets/
+!assets/assembly.png
+!assets/assembly-mixer.png

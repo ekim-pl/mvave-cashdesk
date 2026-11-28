@@ -1,0 +1,7 @@
+services:
+  generator:
+    build: .
+    platform: linux/amd64
+    init: true
+    ports:
+      - "${CASHDESK_BIND:-0.0.0.0}:${CASHDESK_PORT:-8765}:8765"

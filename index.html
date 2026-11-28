@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M‑VAVE Cashdesk Generator</title>
+<style>
+:root{color-scheme:dark;--ink:#f4e9d5;--muted:#beb3a1;--line:#49443a;--amber:#ffb447;font:16px system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#1c1b19;color:var(--ink)}main{max-width:1440px;margin:auto;padding:clamp(12px,3.5vw,56px)}
+header{margin-bottom:clamp(18px,3vw,32px)}
+h1{font-size:clamp(2rem,6vw,4rem);letter-spacing:-.06em;line-height:1;margin:0 0 12px}
+p{margin:0;color:var(--muted);line-height:1.5}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.38fr);gap:clamp(14px,2.2vw,24px);align-items:start}
+section,form{background:#25231f;border:1px solid var(--line);border-radius:16px;padding:clamp(12px,2vw,20px);min-width:0}
+h2{margin:0 0 14px;font-size:1.1rem}
+.workspace{display:grid;gap:18px;min-width:0}
+.configuration{margin-bottom:18px}
+.section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:12px}
+.section-heading h2{margin:0}.section-heading small{margin:0}
+fieldset{border:0;padding:8px 0 16px;margin:0;min-width:0}
+legend{padding:0 9px 0 0;font-weight:650}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+label{display:grid;gap:4px;min-width:0;font-size:.85rem;color:var(--muted)}
+input,select,button,a{font:inherit}input,select{width:100%;min-width:0;padding:9px 8px;border:1px solid var(--line);border-radius:8px;background:#191816;color:var(--ink)}
+button{border:0;border-radius:8px;background:var(--amber);color:#21170a;font-weight:750;padding:11px 15px;cursor:pointer}
+button:disabled{opacity:.65;cursor:progress}
+img,canvas{display:block;width:100%;aspect-ratio:1.1;object-fit:contain;background:#dcd5c9;border-radius:10px}
+canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.view-sliders{grid-template-columns:repeat(3,minmax(0,1fr))}.view-sliders input,#explode{accent-color:var(--amber)}
+[hidden]{display:none!important}.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+#views{display:grid;gap:12px}.view-presets{margin:0}
+.view-presets button{background:#343028;color:var(--ink);font-size:.85rem;padding:7px 10px}
+.view-presets button[aria-pressed="true"]{background:var(--amber);color:#21170a}
+.check-label{display:flex;align-items:center;gap:8px}
+.check-label input{width:auto;margin:0}
+a{color:var(--amber);padding:6px 0}
+small{display:block;color:var(--muted);margin-top:11px;line-height:1.4}
+.printer-field{grid-column:1/-1}
+.part-files{margin-top:16px}
+.case-colors{padding:4px 0 16px}
+.case-colors .fields{margin-top:12px}
+.case-colors input{height:36px;padding:3px;cursor:pointer}
+summary{cursor:pointer;font-weight:650}
+#downloads a{border:1px solid var(--line);border-radius:8px;padding:6px 9px;text-decoration:none;font-size:.85rem;min-width:0;overflow-wrap:anywhere}
+#downloads a:hover{text-decoration:underline}
+#status{min-height:1.5em;margin:10px 0 0}.error{color:#ffb5a1}
+@media(width > 760px){.workspace.has-preview #assembly-preview{display:none}}
+@media(max-width:760px){
+  .layout{grid-template-columns:1fr}
+  .workspace{display:contents}
+  #assembly-preview{order:-1}
+}
+@media(max-width:420px){
+  .configuration,#print-options .fields{grid-template-columns:minmax(0,1fr)}
+  form>button,#build-project{width:100%}
+  input[type=number],select{font-size:1rem}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1>M‑VAVE Cashdesk</h1><p>Customize a printable dock for the FM‑1 and either the SMC‑PAD or SMC‑Mixer.</p></header>
+<div class="layout">
+<form>
+<h2>Case settings</h2>
+<div class="fields configuration">
+<label>Lower controller<select id="controller" name="controller">
+<option value="pad">SMC‑PAD</option>
+<option value="mixer">SMC‑Mixer</option>
+</select></label>
+<label>Top panels<select name="top_style">
+<option value="open">Flush open frames</option>
+<option value="overlay">Control overlays</option>
+</select></label>
+</div>
+<div id="fields"></div>
+<details class="case-colors">
+<summary>Case colors</summary>
+<div class="fields" id="case-colors"></div>
+<small>Colors appear in the 3D preview and OpenSCAD assembly.</small>
+</details>
+<button type="submit">Generate case</button>
+<p id="status" role="status" aria-live="polite"></p>
+</form>
+<div class="workspace">
+<section id="assembly-preview" aria-labelledby="assembly-title">
+<div class="section-heading">
+<h2 id="assembly-title">Assembled case</h2>
+<small id="assembly-footprint">Overall footprint 248 × 300 mm.</small>
+</div>
+<img src="/assets/assembly.png" alt="Cream two-tier case with an amber perimeter accent and charcoal base">
+</section>
+<section id="generated-preview" aria-labelledby="view-title" hidden>
+<div class="section-heading">
+<h2 id="view-title">Generated case</h2>
+<small id="footprint"></small>
+</div>
+<canvas id="mesh" width="720" height="650" hidden aria-label="Generated case model"></canvas>
+<div id="views" class="actions" hidden>
+<div class="actions view-presets" role="group" aria-label="Preset views">
+<button type="button" data-view="26,45">Isometric</button>
+<button type="button" data-view="0,0">Front</button>
+<button type="button" data-view="180,0">Rear</button>
+<button type="button" data-view="90,0">Side</button>
+<button type="button" data-view="0,90">Top</button>
+<button type="button" data-view="0,-90">Underside</button>
+</div>
+<div class="fields view-sliders">
+<label>Orbit<input id="orbit" type="range" min="-180" max="180" value="26"></label>
+<label>Elevation<input id="elevation" type="range" min="-90" max="90" value="45"></label>
+<label>Zoom<input id="zoom" type="range" min="65" max="180" value="100"></label>
+</div>
+<label class="check-label"><input id="explode" type="checkbox"> Exploded view</label>
+</div>
+</section>
+<section id="print-options" aria-labelledby="export-title" hidden>
+<h2 id="export-title">Export for printing</h2>
+<div class="fields">
+<label class="printer-field">Printer and slicer<select id="printer">
+<option value="U1" data-bed="270">Snapmaker U1 · Snapmaker Orca</option>
+<option value="S1-next" data-bed="250">Kobra S1 · Anycubic Slicer Next</option>
+<option value="U1-orca" data-bed="270">Snapmaker U1 · OrcaSlicer</option>
+<option value="S1" data-bed="250">Kobra S1 · OrcaSlicer</option>
+<option value="generic-orca" data-bed="250">Generic Marlin · OrcaSlicer</option>
+<option value="Artisan" data-bed="400">Snapmaker Artisan · Snapmaker Orca</option>
+<option value="Artisan-orca" data-bed="400">Snapmaker Artisan · OrcaSlicer</option>
+</select></label>
+<label>Material<select id="material"><option>PETG</option><option>PLA</option></select></label>
+<label>Height shims<select id="shim-material"><option value="">Same material</option><option>TPU</option></select></label>
+<label>Print colors<select id="print-colors"><option value="single">Single color</option><option value="multi">Multicolor</option></select></label>
+</div>
+<div class="actions"><button type="button" id="build-project">Download unsliced 3MF</button></div>
+<small id="print-status" role="status"></small>
+<details class="part-files">
+<summary>Individual STL files and OpenSCAD source</summary>
+<div class="actions" id="downloads"></div>
+</details>
+</section>
+</div>
+</div>
+</main>
+<footer>M‑VAVE Cashdesk by ekiM. Credit the author when using this project. Offers to sell prints, sales of prints and paid supply of prints are forbidden. <a href="/LICENSE">Full license</a><br>M‑VAVE Cashdesk and its author, ekiM, have no official affiliation with M‑VAVE. The M‑VAVE and FM‑1 names and logos belong to M‑VAVE.</footer>
+<script>
+const groups = [
+ ['Lower controller dimensions', [['pad_w','Width (mm)',227,205,229],['pad_d','Depth (mm)',147,130,149],['pad_h','Support-to-panel height (mm)',26,15,31],['pad_angle','Tilt (°)',7,4,10]]],
+ ['FM‑1', [['fm_w','Width (mm)',161.5,153,175],['fm_d','Depth (mm)',96.5,85,103],['fm_h','Support-to-panel height (mm)',22,14,29],['fm_angle','Tilt (°)',15,10,22]]],
+ ['Fit allowance', [['clearance','Side clearance (mm)',0.8,0.3,1.5],['liner','Support shim thickness (mm)',1.5,0,3]]],
+ ['Top accent groove', [['groove_width','Width (mm)',1.5,0.6,1.8],['groove_depth','Depth (mm)',1,0.35,1.1]]],
+];
+const form = document.querySelector('form');
+document.querySelector('#fields').innerHTML = groups.map(([title, fields]) =>
+  `<fieldset><legend>${title}</legend><div class="fields">${fields.map(([name,label,value,min,max]) =>
+    `<label>${label}<input name="${name}" type="number" min="${min}" max="${max}" step="0.05" value="${value}" required></label>`).join('')}</div></fieldset>`).join('');
+const colorFields = [
+  ['Lower base stripe','#26262b'], ['Lower tray','#efe1c8'],
+  ['Lower frame','#efe1c8'], ['Lower accent','#ee9b22'],
+  ['FM‑1 base stripe','#26262b'], ['FM‑1 tray','#efe1c8'],
+  ['FM‑1 frame','#efe1c8'], ['FM‑1 accent','#ee9b22'],
+  ['Cable cover','#efe1c8'], ['Seam bridges','#353740'],
+];
+const colorPanel = document.querySelector('#case-colors');
+colorPanel.innerHTML = colorFields.map(([label,value]) =>
+  `<label>${label}<input type="color" value="${value}"></label>`).join('');
+const colorInputs = [...colorPanel.querySelectorAll('input')];
+const caseColors = () => colorInputs.map(input=>input.value);
+colorPanel.addEventListener('input',draw);
+const canvas = document.querySelector('#mesh');
+const status = document.querySelector('#status');
+const downloads = document.querySelector('#downloads');
+let preview;
+let meshes = [], urls = [], caseDepth = 300, generatedSettings, caseWidth;
+const controller = document.querySelector('#controller');
+const photo = document.querySelector('#assembly-preview img');
+const assemblyTitle = document.querySelector('#assembly-title');
+const assemblyFootprint = document.querySelector('#assembly-footprint');
+const generatedPreview = document.querySelector('#generated-preview');
+const workspace = generatedPreview.parentElement;
+const title = document.querySelector('#view-title');
+const views = document.querySelector('#views');
+const viewPresets = views.querySelectorAll('[data-view]');
+const orbit = document.querySelector('#orbit');
+const elevation = document.querySelector('#elevation');
+const zoom = document.querySelector('#zoom');
+const explode = document.querySelector('#explode');
+const footprint = document.querySelector('#footprint');
+const printOptions = document.querySelector('#print-options');
+const printer = document.querySelector('#printer');
+const material = document.querySelector('#material');
+const shimMaterial = document.querySelector('#shim-material');
+const printColors = document.querySelector('#print-colors');
+const buildProject = document.querySelector('#build-project');
+const printStatus = document.querySelector('#print-status');
+
+function checkPrinterFit() {
+  printStatus.className='';
+  const bed = Number(printer.selectedOptions[0].dataset.bed);
+  buildProject.disabled = caseWidth > bed;
+  printStatus.textContent = caseWidth > bed
+    ? `The ${caseWidth} mm lower tray exceeds this printer’s ${bed} mm bed width.`
+    : `The lower tray leaves ${bed-caseWidth} mm total nominal width clearance. Review supports and printable boundaries in the slicer.`;
+}
+printer.addEventListener('change',checkPrinterFit);
+buildProject.addEventListener('click',async()=>{
+  printer.disabled=material.disabled=shimMaterial.disabled=printColors.disabled=buildProject.disabled=true;
+  printStatus.className='';
+  printStatus.textContent='Preparing the unsliced project…';
+  try {
+    const response=await fetch('/print-project',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({settings:{...generatedSettings,case_colors:caseColors()},printer:printer.value,
+        material:material.value,shim_material:shimMaterial.value || null,multicolor:printColors.value==='multi'})});
+    const result=await response.json();
+    if (!response.ok) throw Error(result.error);
+    const bytes=Uint8Array.from(atob(result.project),c=>c.charCodeAt(0));
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([bytes],{type:'model/3mf'}));
+    link.download=result.name;
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    printStatus.textContent='Project ready. Open it in the selected slicer to review and slice.';
+  } catch(error) {
+    printStatus.className='error';
+    printStatus.textContent=error.message;
+  } finally {printer.disabled=material.disabled=shimMaterial.disabled=printColors.disabled=buildProject.disabled=false;}
+});
+controller.addEventListener('change', () => {
+  const mixer = controller.value === 'mixer';
+  const fields = mixer ? [[256,238,258],[122,105,124]] : [[227,205,229],[147,130,149]];
+  ['pad_w','pad_d'].forEach((name,i) => {
+    const input = form.elements.namedItem(name);
+    [input.value,input.min,input.max] = fields[i];
+  });
+  photo.src = mixer ? '/assets/assembly-mixer.png' : '/assets/assembly.png';
+  photo.alt = mixer ? 'Assembled Cashdesk with SMC‑Mixer and FM‑1' : 'Assembled Cashdesk with SMC‑PAD and FM‑1';
+  generatedPreview.hidden = true;
+  workspace.classList.remove('has-preview');
+  canvas.hidden = views.hidden = printOptions.hidden = true;
+  assemblyTitle.textContent = mixer ? 'Assembled SMC‑Mixer case' : 'Assembled case';
+  assemblyFootprint.textContent = mixer ? 'Overall footprint 277 × 275 mm.' : 'Overall footprint 248 × 300 mm.';
+  urls.forEach(URL.revokeObjectURL);
+  urls = [];
+  downloads.replaceChildren();
+  status.className = '';
+  status.textContent = '';
+});
+
+const devicePaint = {
+  body: [53/255,55/255,64/255],
+  controls: [23/255,25/255,33/255],
+  light: [201/255,205/255,212/255],
+  glass: [98/255,130/255,145/255],
+};
+
+function parseSTL(bytes, transform, normalTransform, partAt) {
+  const data = new DataView(bytes.buffer);
+  const faces = [];
+  const count = data.getUint32(80,true);
+  for (let i = 0; i < count; i++) {
+    const start = 84+50*i;
+    const vector = at => [0,4,8].map(axis => data.getFloat32(start+at+axis,true));
+    const points = [12,24,36].map(at => transform(vector(at)));
+    faces.push({points, normal:normalTransform(vector(0)), part:partAt(points[0])});
+  }
+  return faces;
+}
+
+function fmRimHeight(settings,depth) {
+  const frontSeamY = depth-118.125;
+  const padRise = (frontSeamY-11)*Math.tan(settings.pad_angle*Math.PI/180);
+  const fmRise = 11.875*Math.tan(settings.fm_angle*Math.PI/180);
+  return 34+padRise+fmRise;
+}
+
+function createPreview(canvas) {
+  const gl = canvas.getContext('webgl', {antialias:true, depth:true, alpha:false});
+  if (!gl) return null;
+  const program = gl.createProgram();
+  const shaders = [
+    [gl.VERTEX_SHADER, `
+      attribute vec3 position, normal;
+      uniform vec3 right, up, offset;
+      uniform mediump vec3 eye;
+      uniform vec2 scale;
+      varying mediump vec3 point, surface;
+      void main() {
+        vec3 p = position + offset;
+        gl_Position = vec4(dot(p,right)*scale.x, dot(p,up)*scale.y, -dot(p,eye)/450.0, 1.0);
+        point = position;
+        surface = normalize(normal);
+      }`],
+    [gl.FRAGMENT_SHADER, `
+      precision mediump float;
+      uniform mediump vec3 eye;
+      uniform vec3 basePaint, topPaint;
+      varying mediump vec3 point, surface;
+      void main() {
+        vec3 n = normalize(surface);
+        vec3 paint = mix(basePaint,topPaint,smoothstep(6.95,7.05,point.z));
+        vec3 light = normalize(vec3(-0.45,-0.6,0.95));
+        float key = max(0.0,dot(n,light));
+        float fill = max(0.0,dot(n,normalize(vec3(0.75,0.4,0.3))));
+        float highlight = pow(max(0.0,dot(n,normalize(light+eye))),30.0)*key;
+        gl_FragColor = vec4(paint*(0.56+0.36*key+0.13*fill)+0.08*highlight,1.0);
+      }`]
+  ];
+  for (const [type,source] of shaders) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader,source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program,shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  gl.enable(gl.DEPTH_TEST);
+  gl.clearColor(.87,.84,.79,1);
+  const position = gl.getAttribLocation(program,'position');
+  const normal = gl.getAttribLocation(program,'normal');
+  const uniforms = Object.fromEntries(['right','up','eye','offset','scale','basePaint','topPaint'].map(name=>[name,gl.getUniformLocation(program,name)]));
+  let parts = [];
+
+  function setMeshes(faces) {
+    parts.forEach(({buffer})=>gl.deleteBuffer(buffer));
+    parts = [...new Set(faces.map(face=>face.part))].map(part=>{
+      const triangles = faces.filter(face=>face.part===part);
+      const neighbors = new Map();
+      // Weld coincident STL vertices for lighting, preserving sharp mechanical creases.
+      const key = p=>p.map(n=>Math.round(n*10000)).join(',');
+      for (const face of triangles) {
+        for (const p of face.points) {
+          const id = key(p);
+          if (!neighbors.has(id)) neighbors.set(id,[]);
+          const normals = neighbors.get(id);
+          if (!normals.some(n=>n.every((component,i)=>Math.abs(component-face.normal[i])<.001))) normals.push(face.normal);
+        }
+      }
+      const vertices = new Float32Array(triangles.length*18);
+      let index = 0;
+      for (const face of triangles) {
+        for (const p of face.points) {
+          const smooth = [0,0,0];
+          for (const n of neighbors.get(key(p))) {
+            const dot = n.reduce((sum,v,i)=>sum+v*face.normal[i],0);
+            if (dot>.86) n.forEach((v,i)=>smooth[i]+=v);
+          }
+          vertices.set(p,index);
+          vertices.set(smooth.some(Boolean) ? smooth : face.normal,index+3);
+          index += 6;
+        }
+      }
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+      return {part,buffer,count:vertices.length/6};
+    });
+  }
+
+  function draw({angle,elevation,zoom,explode,depth}) {
+    const dpr = Math.min(window.devicePixelRatio||1,2.5);
+    const w = Math.max(1,Math.round(canvas.clientWidth*dpr));
+    const h = Math.max(1,Math.round(canvas.clientHeight*dpr));
+    if (canvas.width!==w || canvas.height!==h) {
+      canvas.width=w;
+      canvas.height=h;
+    }
+    gl.viewport(0,0,w,h);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const c=Math.cos(angle), s=Math.sin(angle), e=Math.sin(elevation), f=Math.cos(elevation);
+    gl.uniform3f(uniforms.right,c,s,0);
+    gl.uniform3f(uniforms.up,-e*s,e*c,f);
+    gl.uniform3f(uniforms.eye,f*s,-f*c,e);
+    const scale=zoom*(explode ? 2.95 : 3.44)*Math.min(w/720,h/650);
+    gl.uniform2f(uniforms.scale,scale/w,scale/h);
+    const paint = caseColors().map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255));
+    for (const {part,buffer,count} of parts) {
+      const rear=part.startsWith('rear');
+      const trim = part.endsWith('-trim');
+      const bezel = part.endsWith('-bezel');
+      const tier = rear ? 4 : 0;
+      const deviceColor = devicePaint[part.split('-device-')[1]];
+      const solid = deviceColor ?? (trim ? paint[tier+3] : bezel ? paint[tier+2]
+        : part==='cover' ? paint[8] : part==='seam-bridge' ? paint[9] : null);
+      gl.uniform3fv(uniforms.basePaint, solid ?? paint[tier]);
+      gl.uniform3fv(uniforms.topPaint, solid ?? paint[tier+1]);
+      const spread = part==='seam-bridge' ? 0 : part==='cover' || !rear ? -25 : 25;
+      const lift = part==='seam-bridge' ? 45 : part==='cover' ? 47 : trim || bezel ? 33 : deviceColor ? 70 : 0;
+      const [dx,dy,dz] = explode ? [0,spread,lift] : [0,0,0];
+      gl.uniform3f(uniforms.offset,dx,-depth/2+dy,-37+dz);
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.enableVertexAttribArray(position);
+      gl.enableVertexAttribArray(normal);
+      gl.vertexAttribPointer(position,3,gl.FLOAT,false,24,0);
+      gl.vertexAttribPointer(normal,3,gl.FLOAT,false,24,12);
+      gl.drawArrays(gl.TRIANGLES,0,count);
+    }
+  }
+  return {setMeshes,draw};
+}
+
+function draw() {
+  if (!preview || canvas.hidden || !generatedSettings) return;
+  for (const button of viewPresets) {
+    button.setAttribute('aria-pressed', button.dataset.view === `${orbit.value},${elevation.value}`);
+  }
+  preview.draw({
+    angle:orbit.valueAsNumber*Math.PI/180,
+    elevation:elevation.valueAsNumber*Math.PI/180,
+    zoom:zoom.valueAsNumber/100,
+    explode:explode.checked,
+    depth:caseDepth
+  });
+}
+new ResizeObserver(draw).observe(canvas);
+
+viewPresets.forEach(button=>button.addEventListener('click',()=>{
+  [orbit.value,elevation.value]=button.dataset.view.split(',');
+  zoom.value=100;
+  draw();
+}));
+[orbit,elevation,zoom,explode].forEach(control=>control.addEventListener('input',draw));
+let drag;
+canvas.addEventListener('pointerdown',event=>{
+  drag=[event.clientX,event.clientY];
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove',event=>{
+  if (!drag) return;
+  const angle=orbit.valueAsNumber+(event.clientX-drag[0])*0.65;
+  orbit.value=((angle+180)%360+360)%360-180;
+  elevation.value=Math.min(90,Math.max(-90,elevation.valueAsNumber+(event.clientY-drag[1])*0.55));
+  drag=[event.clientX,event.clientY];
+  draw();
+});
+canvas.addEventListener('lostpointercapture',()=>{drag=null;});
+
+form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const button = form.querySelector('button');
+  const n = name=>form.elements.namedItem(name).valueAsNumber;
+  const settings = {
+    controller:controller.value, top_style:form.elements.top_style.value,
+    pad_size:['pad_w','pad_d','pad_h'].map(n), fm_size:['fm_w','fm_d','fm_h'].map(n),
+    pad_angle:n('pad_angle'), fm_angle:n('fm_angle'), clearance:n('clearance'), liner:n('liner'),
+    groove_width:n('groove_width'), groove_depth:n('groove_depth'), case_colors:caseColors()
+  };
+  button.disabled=controller.disabled=true;
+  status.className='';
+  status.textContent='Generating the printable parts…';
+  try {
+    const response=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(settings)});
+    const result=await response.json();
+    if (!response.ok) throw Error(result.error);
+    urls.forEach(URL.revokeObjectURL);
+    urls=[];
+    downloads.replaceChildren();
+    meshes=[];
+    const addDownload=(name,contents,type)=>{
+      const link=document.createElement('a');
+      link.download=link.textContent=name;
+      link.href=URL.createObjectURL(new Blob([contents],{type}));
+      urls.push(link.href);
+      downloads.append(link);
+      return link;
+    };
+    [caseWidth,caseDepth] = result.footprint;
+    const depth = caseDepth;
+    footprint.textContent = `Overall footprint ${caseWidth} × ${depth} mm.`;
+    const gutter = depth-138;
+    for (const [name,encoded] of Object.entries(result.meshes)) {
+      const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+      addDownload(name,bytes,'model/stl');
+      if (['fit-inserts.stl','height-shims.stl'].includes(name)) continue;
+      if (name==='seam-bridges.stl') {
+        const bridgeZ=34+(depth-118.125-11)*Math.tan(settings.pad_angle*Math.PI/180)-22;
+        const rotate=([a,b,c])=>[-c,b,a];
+        const place=([a,b,c])=>{
+          const row=Math.round(b/30);
+          const x=caseWidth/2-(row>=2 ? 49 : 14);
+          return [7-c+(row%2 ? x : -x),depth-118+b-row*30,bridgeZ+a-(row>=2 ? 2 : 0)];
+        };
+        for (const face of parseSTL(bytes,place,rotate,()=>'seam-bridge')) meshes.push(face);
+        continue;
+      }
+      const cover = name==='gutter-cover.stl';
+      const bezel = name.endsWith('-bezel.stl');
+      const rear = name.startsWith('fm1-');
+      const angle = (rear ? settings.fm_angle : settings.pad_angle)*Math.PI/180;
+      const rimLiftAtSeam = 0.12;
+      const rimGain = rear && bezel ? (1.2-rimLiftAtSeam)/(118-.125) : 0;
+      const rotation = cover || bezel ? Math.atan(Math.tan(angle)+rimGain)-Math.PI : 0;
+      const turn = ([x,y,z]) => [x,y*Math.cos(rotation)-z*Math.sin(rotation),y*Math.sin(rotation)+z*Math.cos(rotation)];
+      const part = cover ? 'cover' : (rear ? 'rear' : 'front')+(bezel ? '-bezel' : '');
+      let offset = [0,rear ? depth-117.875 : 0,0];
+      if (cover) offset=[0,gutter,34+(gutter-11)*Math.tan(angle)];
+      if (bezel) offset=[0,rear ? depth-106 : 11,rear ? fmRimHeight(settings,depth)+rimLiftAtSeam+rimGain*11.875 : 34];
+      for (const face of parseSTL(bytes,point=>turn(point).map((n,i)=>n+offset[i]),turn,()=>part)) meshes.push(face);
+    }
+    for (const [layer,encoded] of Object.entries(result.preview)) {
+      const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+      const identity=point=>point;
+      const suffix=layer==='trim' ? 'trim' : `device-${layer}`;
+      const partAt=point=>`${point[1] < depth-118 ? 'front' : 'rear'}-${suffix}`;
+      const place=layer==='trim' ? ([x,y,z])=>[x,y,z+0.08] : identity;
+      for (const face of parseSTL(bytes,place,identity,partAt)) meshes.push(face);
+    }
+    const sourceLink = addDownload('cashdesk.scad',result.source,'text/plain');
+    sourceLink.addEventListener('click',()=>{
+      const source = result.source.replace(/^case_colors = [^;]+;/m,`case_colors = ${JSON.stringify(caseColors())};`);
+      sourceLink.href = 'data:text/plain;charset=utf-8,'+encodeURIComponent(source);
+    });
+    generatedSettings=settings;
+    let previewReady=false;
+    try {
+      preview ??= createPreview(canvas);
+      if (preview) {
+        preview.setMeshes(meshes);
+        previewReady=true;
+      }
+    } catch(error) {
+      console.warn('Cashdesk 3D preview:',error);
+    }
+    generatedPreview.hidden=!previewReady;
+    workspace.classList.toggle('has-preview',previewReady);
+    views.hidden=canvas.hidden=!previewReady;
+    const controllerName=settings.controller==='mixer' ? 'SMC‑Mixer' : 'SMC‑PAD';
+    const topName=settings.top_style==='overlay' ? 'control overlays' : 'flush frames';
+    title.textContent=`${controllerName} with ${topName}`;
+    printOptions.hidden=false;
+    printStatus.className='';
+    checkPrinterFit();
+    draw();
+    status.textContent=previewReady ? 'STL files and editable OpenSCAD source are ready.'
+      : 'Files are ready. This browser could not display the interactive 3D preview.';
+  } catch(error) {
+    status.className='error';
+    status.textContent=error.message || 'Generation failed.';
+  } finally {button.disabled=controller.disabled=false;}
+});
+</script>
+</body>
+</html>

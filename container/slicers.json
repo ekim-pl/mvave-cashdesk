@@ -1,0 +1,7 @@
+{
+  "backends": {
+    "orca": {"executable": "/opt/slicers/orca/AppRun", "system_profiles": "/opt/slicers/orca-json"},
+    "snapmaker": {"executable": "/opt/slicers/snapmaker/AppRun", "system_profiles": "/opt/slicers/snapmaker-profiles"},
+    "anycubic": {"executable": "/usr/bin/AnycubicSlicerNext"}
+  }
+}

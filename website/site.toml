@@ -1,0 +1,39 @@
+name = "M‑VAVE Cashdesk"
+repository = "https://github.com/ekim-pl/mvave-cashdesk"
+logo = "cashdesk-icon.svg"
+favicon = "cashdesk-icon.svg"
+default_language = "en"
+
+[theme]
+scheme = "dark"
+bg = "#1c1b19"
+panel = "#25231f"
+text = "#f4e9d5"
+muted = "#beb3a1"
+accent = "#ffb447"
+line = "#49443a"
+focus = "#ffb447"
+
+[languages.en]
+label = "English"
+skip = "Skip to content"
+sections = "Documentation navigation"
+author = "Author website and profiles"
+repo = "GitHub"
+switch = "Language"
+
+[languages.en.pages]
+index = "Getting started"
+export = "Export and print"
+
+[languages.pl]
+label = "Polski"
+skip = "Przejdź do treści"
+sections = "Nawigacja dokumentacji"
+author = "Strona i profile autora"
+repo = "GitHub"
+switch = "Język"
+
+[languages.pl.pages]
+index = "Pierwsze kroki"
+export = "Eksport i druk"

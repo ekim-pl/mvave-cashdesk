@@ -1,0 +1,76 @@
+name: Deploy Cashdesk documentation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'README.md'
+      - 'assets/poster-by-ekim-shop.png'
+      - 'docs/**'
+      - 'website/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout Pages template
+        uses: actions/checkout@v4
+        with:
+          repository: ekim-pl/pages-template
+          ref: 4183052bb8e02a9fd6d64faef1dabe5687fd0ea7
+          path: .ekim-pages
+          token: ${{ secrets.PAGES_TEMPLATE_TOKEN || github.token }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build documentation
+        run: |
+          python -m pip install -r .ekim-pages/requirements.txt
+          python .ekim-pages/scripts/build_site.py --out build/pages
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+
+      - name: Wait for Pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..12}; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" \
+                --jq '.artifacts[] | select(.expired == false) | .id' | grep -q .; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::GitHub Pages artifact was unavailable after 60 seconds"
+          exit 1
+
+      - uses: actions/deploy-pages@v4
+        id: deployment

@@ -1,0 +1,42 @@
+name: Generator tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  http:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -v
+
+  exports:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CASHDESK_REAL_TESTS: ${{ (github.event_name == 'release' || github.event_name == 'workflow_dispatch') && 'full' || 'smoke' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the normal Compose service
+        run: |
+          docker compose up -d --build
+          curl --fail --retry 15 --retry-connrefused http://localhost:8765/LICENSE | cmp LICENSE -
+      - name: Run real exports
+        run: |
+          mkdir -p build/test-results
+          sudo chown -R "$(docker compose exec -T generator id -u)" build
+          docker compose run --rm --no-deps -v "$PWD/tests:/app/tests:ro" -v "$PWD/build:/app/build" \
+            -e CASHDESK_REAL_TESTS generator xvfb-run -a python3 -m unittest discover -s tests -v
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-exports
+          path: build/test-results/
+      - if: always()
+        run: docker compose down

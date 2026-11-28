@@ -1,0 +1,8 @@
+# Supply locally built images with a headless slicer CLI as ENTRYPOINT.
+services:
+  orca:
+    image: ${ORCA_SLICER_IMAGE:-local/orcaslicer:latest}
+  snapmaker:
+    image: ${SNAPMAKER_SLICER_IMAGE:-local/snapmaker-orca:latest}
+  anycubic:
+    image: ${ANYCUBIC_SLICER_IMAGE:-local/anycubicslicernext:latest}
