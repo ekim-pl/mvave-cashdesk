@@ -23,11 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - id: template
+        run: echo "ref=$(cat website/template-version.txt)" >> "$GITHUB_OUTPUT"
+
       - name: Checkout Pages template
         uses: actions/checkout@v4
         with:
           repository: ekim-pl/pages-template
-          ref: d36988b5439af1e9369bdba0d43426be39440739
+          ref: ${{ steps.template.outputs.ref }}
           path: .ekim-pages
           token: ${{ secrets.PAGES_TEMPLATE_TOKEN || github.token }}
           persist-credentials: false
