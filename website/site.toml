@@ -3,6 +3,7 @@ repository = "https://github.com/ekim-pl/mvave-cashdesk"
 logo = "cashdesk-icon.svg"
 favicon = "cashdesk-icon.svg"
 default_language = "en"
+auto_translate = true
 
 [theme]
 scheme = "dark"
@@ -17,23 +18,11 @@ focus = "#ffb447"
 [languages.en]
 label = "English"
 skip = "Skip to content"
-sections = "Documentation navigation"
+sections = "Project navigation"
 author = "Author website and profiles"
 repo = "GitHub"
 switch = "Language"
 
 [languages.en.pages]
-index = "Getting started"
+index = "Home"
 export = "Export and print"
-
-[languages.pl]
-label = "Polski"
-skip = "Przejdź do treści"
-sections = "Nawigacja dokumentacji"
-author = "Strona i profile autora"
-repo = "GitHub"
-switch = "Język"
-
-[languages.pl.pages]
-index = "Pierwsze kroki"
-export = "Eksport i druk"

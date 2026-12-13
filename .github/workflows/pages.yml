@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ekim-pl/pages-template
-          ref: 4183052bb8e02a9fd6d64faef1dabe5687fd0ea7
+          ref: d36988b5439af1e9369bdba0d43426be39440739
           path: .ekim-pages
           token: ${{ secrets.PAGES_TEMPLATE_TOKEN || github.token }}
           persist-credentials: false
@@ -39,7 +39,7 @@ jobs:
       - name: Build documentation
         run: |
           python -m pip install -r .ekim-pages/requirements.txt
-          python .ekim-pages/scripts/build_site.py --out build/pages
+          bash website/build.sh
 
       - name: Add the project’s Google Analytics tag to published pages
         run: |
